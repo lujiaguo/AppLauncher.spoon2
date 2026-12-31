@@ -26,7 +26,7 @@ hs.spoons.use("AppLauncher", {
 
 ## Usage
 
-Press right ⌘ + `` ` ``, or click the menu bar icon, to open the settings. When the icon is hidden, use the key, or run `showSettings()`. The icon still shows if that key cannot be bound.
+Press right ⌘ + `=`, or click the menu bar icon, to open the settings. When the icon is hidden, use the key, or run `showSettings()`. The icon still shows if that key cannot be bound.
 
 - **Modifiers**: combine command, option, control and shift, each on the left, the right or either side. Shift cannot be used alone.
 - **Shortcuts**: click Add for a new one, or click a key to change it.
