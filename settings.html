@@ -59,6 +59,14 @@ select { appearance: none; font: inherit; color: inherit; field-sizing: content;
 select:hover { background-color: var(--hover); }
 select.name { min-width: 100px; }
 
+.glyph { display: block; width: 28px; height: 20px; flex: none; background: center / contain no-repeat; }
+.glyph.tinted { background: currentColor; mask: center / contain no-repeat; }
+#symbols { display: flex; flex-wrap: wrap; gap: 6px; }
+#symbols button { min-width: 0; padding: 4px 7px; background: var(--bg); }
+#symbolForm { display: flex; flex: 1; gap: 8px; }
+#symbolName { flex: 1; min-width: 0; height: 28px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 9px; user-select: text; }
+input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
 .cap { min-width: 40px; font-size: 12px; font-weight: 500; background: var(--bg); }
 .empty { padding: 28px; text-align: center; color: var(--dim); }
 
@@ -93,6 +101,22 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
     <section>
         <header><h2>Shortcuts</h2><button id="new">Add</button></header>
         <div class="card" id="apps"></div>
+    </section>
+    <section>
+        <header><h2>Menu Bar Icon</h2></header>
+        <div class="card">
+            <label class="row"><span class="grow">Show in menu bar</span><input type="checkbox" id="menuVisible"></label>
+            <div class="row"><span class="glyph" id="menuGlyph"></span>
+                <div class="grow"><div class="name" id="menuName"></div><div class="warn" id="menuMissing" hidden>⚠ Icon not found, the default one is shown</div></div>
+                <button id="menuImage">Choose Image…</button></div>
+            <label class="row" id="menuTemplateRow"><span class="grow">Match the menu bar color
+                <span class="hint" style="display: block; margin: 0">For one-color images with a transparent background</span></span><input type="checkbox" id="menuTemplate"></label>
+            <div class="row"><div id="symbols" role="group" aria-label="Suggested icons"></div></div>
+            <div class="row"><form id="symbolForm">
+                <input id="symbolName" type="text" placeholder="SF Symbol name, such as star.fill" aria-label="SF Symbol name" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <button>Use</button></form></div>
+        </div>
+        <p class="hint" id="menuHidden" hidden></p>
     </section>
 </main>
 
@@ -251,6 +275,36 @@ function appRow(app) {
         keyButton(app.name, app.key), remove)
 }
 
+// Shows an image, or its shape in the text color.
+function drawGlyph(node, image, tinted) {
+    const url = image ? `url("${image}")` : ""
+    node.classList.toggle("tinted", !!image && tinted)
+    node.style.backgroundImage = tinted ? "" : url
+    node.style.maskImage = tinted ? url : ""
+    return node
+}
+
+function renderMenuBar({ visible, icon, template, isFile, name, image, symbols }) {
+    $("menuVisible").checked = visible
+    drawGlyph($("menuGlyph"), image, template || !isFile)
+    $("menuName").textContent = name
+    $("menuName").title = icon
+    $("menuMissing").hidden = !!image
+    $("menuTemplateRow").hidden = !isFile
+    $("menuTemplate").checked = template
+    $("symbols").replaceChildren(...symbols.map((symbol) => {
+        const button = el("button", { title: symbol.icon, ariaLabel: symbol.icon, ariaPressed: String(symbol.icon === icon), onclick: () => useSymbol(symbol.icon) },
+            drawGlyph(el("span", { className: "glyph" }), symbol.image, true))
+        button.classList.toggle("on", symbol.icon === icon)
+        return button
+    }))
+    $("menuHidden").hidden = visible
+    const mods = state.mods.map(parseMod).map(({ side, name }) => `${side} ${MODS.find(([id]) => id === name)[1]}`.trim())
+    $("menuHidden").textContent = `To open this window without the icon, press ${[...mods, keyLabel(state.settings.key)].join(" + ")}.`
+}
+
+const useSymbol = async (name) => settle(await call("setMenuSymbol", { name }))
+
 function render(next) {
     state = next
     if (!state.settings) return
@@ -258,6 +312,7 @@ function render(next) {
     $("modsWarning").hidden = !(state.mods.length === 1 && state.mods[0] === "cmd")
     const apps = [...state.apps].sort((a, b) => a.key.localeCompare(b.key))
     $("apps").replaceChildren(settingsRow(state.settings), ...apps.map(appRow))
+    renderMenuBar(state.menuBar)
 }
 
 let toastTimer
@@ -397,6 +452,16 @@ async function openDialog() {
 $("newMod").onclick = () => {
     const mods = state.mods.map(parseMod)
     saveMods([...mods, { side: "", name: unusedMods(mods)[0][0] }])
+}
+$("menuVisible").onchange = async (event) => settle(await call("setMenuVisible", { visible: event.target.checked }))
+$("menuTemplate").onchange = async (event) => settle(await call("setMenuTemplate", { template: event.target.checked }))
+$("menuImage").onclick = async () => {
+    const answer = await call("chooseMenuImage")
+    if (!answer.cancelled) settle(answer)
+}
+$("symbolForm").onsubmit = async (event) => {
+    event.preventDefault()
+    if (await useSymbol($("symbolName").value)) $("symbolName").value = ""
 }
 $("new").onclick = openDialog
 $("record").onclick = record

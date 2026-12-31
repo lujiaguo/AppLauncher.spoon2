@@ -9,9 +9,13 @@
 // Spoon leaves them alone.
 
 const settings = require("./settings.js")
+const menuIcon = require("./menuicon.js")
 
 const DEFAULT_MODS = ["rightCmd"]
 const DEFAULT_SETTINGS_KEY = "`"
+// template: draw an image file in the color of the menu bar. SF Symbols always are.
+const DEFAULT_MENU_BAR = { visible: true, icon: menuIcon.DEFAULT_ICON, template: false }
+const MENU_ICON_HEIGHT = 18
 const launching = new Set()
 
 function alert(message, seconds = 2) {
@@ -64,10 +68,12 @@ function bind(mapping, mods) {
     }).filter(Boolean)
 }
 
-// The live configuration: { mods: [modifier], settingsKey, apps: [{ key, bundleID }] }
+// The live configuration: { mods: [modifier], settingsKey, apps: [{ key, bundleID }],
+// menuBar: { visible, icon, template } }
 let config = null
 let hotkeys = []
-let menu = null      // the menu bar icon, while the launcher runs
+let menu = null      // the menu bar icon, shown or hidden, while the launcher runs
+let canOpenSettings = false  // whether the key that opens the settings is bound
 let path = ""        // the file the configuration was read from
 
 function unbindAll() {
@@ -79,19 +85,45 @@ function unbindAll() {
 function rebind({ mods, settingsKey, apps }) {
     unbindAll()
     const mapping = Object.fromEntries(apps.map(({ key, bundleID }) => [key, bundleID]))
-    hotkeys = bind({ ...mapping, [settingsKey]: showSettings }, mods)
+    const opener = bind({ [settingsKey]: showSettings }, mods)
+    canOpenSettings = opener.length > 0
+    hotkeys = [...bind(mapping, mods), ...opener]
     return hotkeys.length === apps.length + 1 // + settingsKey
 }
 
+function applyMenuBar() {
+    const { visible, icon, template } = config.menuBar
+    let image = menuIcon.load(icon, MENU_ICON_HEIGHT)
+    if (image) {
+        image.template = template || !menuIcon.isFile(icon)
+    } else {
+        console.error(`AppLauncher: cannot load the menu bar icon ${icon}`)
+        image = HSImage.fromSymbol(menuIcon.DEFAULT_ICON)
+    }
+    menu.setIcon(image)
+    // Without its key, the icon is the only way to the settings.
+    if (visible || !canOpenSettings) menu.show()
+    else menu.hide()
+}
+
 function readConfig() {
-    if (!hs.fs.isFile(path)) return { mods: DEFAULT_MODS, settingsKey: DEFAULT_SETTINGS_KEY, apps: [] }
-    const { mods, settingsKey = DEFAULT_SETTINGS_KEY, apps } = JSON.parse(hs.fs.read(path))
+    if (!hs.fs.isFile(path)) return { mods: DEFAULT_MODS, settingsKey: DEFAULT_SETTINGS_KEY, apps: [], menuBar: DEFAULT_MENU_BAR }
+    const { mods, settingsKey = DEFAULT_SETTINGS_KEY, apps, menuBar: savedMenuBar = {} } = JSON.parse(hs.fs.read(path))
     if (!Array.isArray(mods) || !mods.length || typeof settingsKey !== "string" || !Array.isArray(apps)
         || !apps.every((app) => app && typeof app.key === "string" && typeof app.bundleID === "string")) {
         throw new Error("expected { mods: [string], settingsKey: string, apps: [{ key, bundleID }] }")
     }
+    const menuBar = { ...DEFAULT_MENU_BAR, ...savedMenuBar }
+    if (typeof menuBar.visible !== "boolean" || typeof menuBar.icon !== "string" || typeof menuBar.template !== "boolean") {
+        throw new Error("expected menuBar: { visible: boolean, icon: string, template: boolean }")
+    }
     if (new Set([settingsKey, ...apps.map((app) => app.key)]).size !== apps.length + 1) throw new Error("a key is used twice")
-    return { mods, settingsKey, apps }
+    return { mods, settingsKey, apps, menuBar }
+}
+
+// Returns the reason if the file could not be written.
+function save(next) {
+    return hs.fs.write(path, JSON.stringify(next, null, 2) + "\n") ? null : `Could not write ${path}`
 }
 
 // What the settings window uses to read and change the launcher.
@@ -101,10 +133,21 @@ const controller = {
     update(next) {
         let error = null
         if (!rebind(next)) error = "Some keys could not be bound, so nothing was saved. Check the Accessibility permission and the key names in the configuration file."
-        else if (!hs.fs.write(path, JSON.stringify(next, null, 2) + "\n")) error = `Could not write ${path}`
+        else error = save(next)
         if (error) rebind(config)
         else config = next
         return error
+    },
+    // Saves and shows changes to the menu bar icon. The keys stay bound.
+    updateMenuBar(changes) {
+        if (!menu) return "AppLauncher is not running"
+        if (changes.visible === false && !canOpenSettings) return "The Open Settings shortcut is not active, so the icon has to stay"
+        const next = { ...config, menuBar: { ...config.menuBar, ...changes } }
+        const error = save(next)
+        if (error) return error
+        config = next
+        applyMenuBar()
+        return null
     },
     // While a key is being recorded, the launcher must not react to it.
     suspend: unbindAll,
@@ -124,7 +167,7 @@ function showSettings() {
     return spoon
 }
 
-// Reads the configuration, binds the keys and adds the menu bar icon.
+// Reads the configuration, binds the keys and adds the menu bar icon, unless it is set to be hidden.
 function start() {
     if (menu) return spoon
     path = spoon.configPath ?? `${hs.appinfo.configDir}/app-launcher.json`
@@ -139,10 +182,10 @@ function start() {
         return spoon
     }
     rebind(config)
-    menu = hs.menubar.create(false, "AppLauncher")
-    menu.setIcon(HSImage.fromSymbol("command.square"))
+    menu = hs.menubar.create(true, "AppLauncher")
     menu.setTooltip("AppLauncher Settings")
     menu.setClickCallback(showSettings)
+    applyMenuBar()
     return spoon
 }
 

@@ -3,12 +3,18 @@
 // The page sends { action, ... } messages and gets plain objects back. Every change is checked
 // here again before it is applied, whatever the page has shown.
 
+const menuIcon = require("./menuicon.js")
+
 const TITLE = "AppLauncher"
 const SIZE = { w: 560, h: 640 }
 const MIN_SIZE = { w: 420, h: 440 }
 const CAPTURE_SECONDS = 10
 const ICON_SIZE = 64  // shown at 32 points, sharp on a Retina display
 const ESCAPE = 53
+const PREVIEW_HEIGHT = 40  // shown at 20 points
+
+const SYMBOLS = ["command.square", "command", "square.grid.2x2", "keyboard", "bolt", "star", "paperplane", "macwindow"]
+const IMAGE_TYPES = ["png", "jpg", "jpeg", "gif", "tif", "tiff", "heic", "webp", "svg", "pdf", "icns"]
 
 const SIDED = ["Cmd", "Alt", "Ctrl", "Shift"]
 const MODIFIERS = new Set(SIDED.flatMap((name) => [name.toLowerCase(), `left${name}`, `right${name}`]))
@@ -20,6 +26,8 @@ const APP_FOLDERS = ["/Applications", "/System/Applications", "/System/Library/C
 let controller = null
 let shown = null         // the open window
 let capture = null       // the key recording in progress
+let picker = null        // the open file dialog
+let symbols = null       // the suggested menu bar icons: [{ icon, image }]
 const icons = new Map()  // path → data URL
 
 const same = (a, b) => a.toLowerCase() === b.toLowerCase()
@@ -84,18 +92,43 @@ function describe(bundleID) {
     return { bundleID, path, name: name || bundleID }
 }
 
+const preview = (icon) => menuIcon.load(icon, PREVIEW_HEIGHT)?.toDataURL() ?? null
+
+function menuBarState({ visible, icon, template }) {
+    symbols ??= SYMBOLS.map((name) => ({ icon: name, image: preview(name) })).filter(({ image }) => image)
+    const isFile = menuIcon.isFile(icon)
+    return { visible, icon, template, isFile, name: isFile ? baseName(icon) : icon, image: preview(icon), symbols }
+}
+
 function state() {
-    const { mods, settingsKey, apps } = controller.get()
+    const { mods, settingsKey, apps, menuBar } = controller.get()
     return {
         mods,
         settings: { key: settingsKey, warnings: outsideConflicts(mods, settingsKey) },
         apps: apps.map(({ key, bundleID }) => ({ key, ...describe(bundleID), warnings: outsideConflicts(mods, key) })),
+        menuBar: menuBarState(menuBar),
     }
 }
 
 const apply = (next) => {
     const error = controller.update(next)
     return error ? { error } : state()
+}
+
+const applyMenuBar = (changes) => {
+    const error = controller.updateMenuBar(changes)
+    return error ? { error } : state()
+}
+
+// Resolves with the path of an image, or null if the dialog is cancelled.
+function pickImage() {
+    return new Promise((resolve) => {
+        picker = hs.ui.filePicker()
+            .message("Choose an image for the menu bar icon")
+            .allowedFileTypes(IMAGE_TYPES)
+            .onSelection((path) => { picker = null; resolve(path) })
+        picker.show()
+    })
 }
 
 // Reads the lines `mdfind -attr` prints: a path, then `name = value` fields, three spaces apart.
@@ -201,6 +234,20 @@ const actions = {
     remove({ key, bundleID }) {
         const config = controller.get()
         return apply({ ...config, apps: config.apps.filter((app) => !(app.key === key && same(app.bundleID, bundleID))) })
+    },
+    setMenuVisible: ({ visible }) => applyMenuBar({ visible: visible === true }),
+    setMenuTemplate: ({ template }) => applyMenuBar({ template: template === true }),
+    setMenuSymbol({ name }) {
+        const icon = typeof name === "string" ? name.trim() : ""
+        if (!icon || menuIcon.isFile(icon) || !preview(icon)) return { error: `There is no SF Symbol named “${icon}”` }
+        return applyMenuBar({ icon })
+    },
+    async chooseMenuImage() {
+        if (picker) return { cancelled: true }
+        const icon = await pickImage()
+        if (!icon) return { cancelled: true }
+        if (!preview(icon)) return { error: "This file is not an image that can be shown" }
+        return applyMenuBar({ icon })
     },
     // Moves the entry on one key, an app or the settings, to another.
     setKey({ from, to }) {
