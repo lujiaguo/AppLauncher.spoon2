@@ -12,7 +12,7 @@ const settings = require("./settings.js")
 const menuIcon = require("./menuicon.js")
 
 const DEFAULT_MODS = ["rightCmd"]
-const DEFAULT_SETTINGS_KEY = "`"
+const DEFAULT_SETTINGS_KEY = "="
 // template: draw an image file in the color of the menu bar. SF Symbols always are.
 const DEFAULT_MENU_BAR = { visible: true, icon: menuIcon.DEFAULT_ICON, template: false }
 const MENU_ICON_HEIGHT = 18
