@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AppLauncher</title>
+<style>
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#f5f5f7, #1e1e20);
+    --card: light-dark(#fff, #2a2a2d);
+    --line: light-dark(#e2e2e6, #3b3b40);
+    --text: light-dark(#1d1d1f, #f2f2f4);
+    --dim: light-dark(#6a6a70, #a0a0a8);
+    --hover: light-dark(#f0f0f3, #343438);
+    --accent: light-dark(#0066d6, #4a9eff);
+    --on-accent: light-dark(#fff, #0b1a2b);
+    --warn: light-dark(#8f5200, #f2b04c);
+    --bad: light-dark(#c4231a, #ff7a70);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 380px; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, sans-serif; cursor: default; user-select: none; }
+main { height: 100vh; overflow-y: auto; padding: 20px 12px 20px 20px; }
+/* Scroll bars show only while something scrolls, whatever the system setting is. */
+main, #options { scrollbar-gutter: stable; --thumb: transparent; }
+.scrolling { --thumb: light-dark(rgb(0 0 0 / .3), rgb(255 255 255 / .35)) !important; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 4px; }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin: 0 2px 8px; }
+section { margin-bottom: 24px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; }
+.row + .row { border-top: 1px solid var(--line); }
+.grow { flex: 1; min-width: 0; }
+.name, .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.id, .hint { color: var(--dim); font-size: 11px; }
+.hint { margin: 8px 2px 0; }
+.warn { color: var(--warn); font-size: 11px; }
+.delete, .noDelete { width: 68px; flex: none; }
+.bad { color: var(--bad); }
+.icon { width: 32px; height: 32px; flex: none; }
+svg.icon { padding: 5px; color: var(--dim); }
+
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; min-width: 56px; min-height: 28px; padding: 4px 12px; white-space: nowrap; }
+button:hover:enabled { background: var(--hover); }
+button:disabled { opacity: .45; }
+button.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
+button.primary:hover:enabled { background: var(--accent); filter: brightness(1.08); }
+button.plain { border-color: transparent; background: none; color: var(--dim); }
+button.plain:hover:enabled { background: var(--hover); color: var(--text); }
+button.delete:hover:enabled { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.pair { display: flex; flex: 1; gap: 8px; }
+select { appearance: none; font: inherit; color: inherit; field-sizing: content; min-width: 60px; height: 28px; padding: 0 24px 0 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 9px center / 8px; }
+select:hover { background-color: var(--hover); }
+select.name { min-width: 100px; }
+
+.cap { min-width: 40px; font-size: 12px; font-weight: 500; background: var(--bg); }
+.empty { padding: 28px; text-align: center; color: var(--dim); }
+
+dialog { width: calc(100vw - 48px); max-width: 480px; height: calc(100vh - 48px); max-height: 520px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); overflow: hidden; }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+#panel { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; overflow-y: auto; }
+.field { display: flex; align-items: center; gap: 10px; }
+.field > :first-child { width: 40px; flex: none; color: var(--dim); }
+#record { min-width: 180px; height: 30px; }
+.on { border-color: var(--accent) !important; color: var(--accent); }
+#status { min-height: 18px; margin: 6px 0 0 50px; }
+#search { flex: 1; min-width: 160px; height: 30px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 9px; user-select: text; }
+#options { flex: 1 0 160px; height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 0 4px 6px; }
+.option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px; border-radius: 6px; }
+.option:hover { background: var(--hover); }
+.option[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
+.option[aria-selected=true] .id { color: inherit; opacity: .85; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+#addError { flex: 1; min-width: 0; }
+
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 40px); padding: 8px 14px; border-radius: 9px; background: var(--text); color: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+#toast button { min-width: 0; min-height: 0; background: none; border: 0; padding: 0; font-weight: 600; text-decoration: underline; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+    <section>
+        <header><h2>Modifiers</h2><button id="newMod">Add</button></header>
+        <div class="card" id="mods"></div>
+        <p class="hint warn" id="modsWarning" hidden>With command alone on either side, your keys replace the same shortcuts in every app, such as ⌘C and ⌘W. Use only the left or right one to avoid this.</p>
+    </section>
+    <section>
+        <header><h2>Shortcuts</h2><button id="new">Add</button></header>
+        <div class="card" id="apps"></div>
+    </section>
+</main>
+
+<dialog id="dialog" aria-label="Add Shortcut"><div id="panel">
+    <h2>Add Shortcut</h2>
+    <div>
+        <div class="field"><span>Key</span><button type="button" id="record"></button></div>
+        <div id="status" class="hint" role="status"></div>
+    </div>
+    <div class="field"><label for="search">App</label>
+        <input id="search" type="text" placeholder="Search by name or bundle ID" autocomplete="off" spellcheck="false"
+            role="combobox" aria-expanded="true" aria-controls="options"></div>
+    <div id="options" role="listbox" aria-label="Apps"></div>
+    <div class="actions">
+        <span id="addError" class="bad" role="alert"></span>
+        <button id="cancel">Cancel</button>
+        <button class="primary" id="add">Add</button>
+    </div>
+</div></dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<script>
+"use strict"
+const $ = (id) => document.getElementById(id)
+const MODS = [["Cmd", "command"], ["Alt", "option"], ["Ctrl", "control"], ["Shift", "shift"]]
+const SIDES = [["left", "Left"], ["right", "Right"], ["", "Either"]]
+const KEY_NAMES = { space: "Space", return: "↩", tab: "⇥", delete: "⌫", forwarddelete: "⌦", left: "←", right: "→", up: "↑", down: "↓" }
+
+// Every answer is an object; one with `error` means nothing was changed.
+async function call(action, args = {}) {
+    try {
+        return await webkit.messageHandlers.launcher.postMessage({ action, ...args })
+    } catch (err) {
+        return { error: String(err) }
+    }
+}
+
+function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props)
+    node.append(...children.filter((child) => child != null))
+    return node
+}
+
+const keyLabel = (key) => KEY_NAMES[key] ?? key.toUpperCase()
+
+// "rightCmd" ↔ { side: "right", name: "Cmd" }; "cmd" ↔ { side: "", name: "Cmd" }
+function parseMod(mod) {
+    const side = mod.match(/^(left|right)/)?.[0] ?? ""
+    return { side, name: MODS.find(([name]) => name.toLowerCase() === mod.slice(side.length).toLowerCase())[0] }
+}
+const joinMod = ({ side, name }) => side ? side + name : name.toLowerCase()
+
+// Icons are asked for as they scroll into view, a few at a time.
+const icons = new Map()
+let wanted = new Set()
+const setIcon = (img) => { if (icons.get(img.dataset.path)) img.src = icons.get(img.dataset.path) }
+const watcher = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue
+        watcher.unobserve(target)
+        if (icons.has(target.dataset.path)) { setIcon(target); continue }
+        if (!wanted.size) setTimeout(loadIcons)
+        wanted.add(target.dataset.path)
+    }
+})
+async function loadIcons() {
+    const paths = [...wanted]
+    wanted = new Set()
+    const found = await call("icons", { paths })
+    if (found.error) return
+    for (const path of paths) icons.set(path, found[path])
+    for (const img of document.querySelectorAll("img[data-path]")) if (!img.getAttribute("src")) setIcon(img)
+}
+function iconOf(path) {
+    const img = el("img", { className: "icon", alt: "" })
+    if (path) { img.dataset.path = path; watcher.observe(img) }
+    return img
+}
+
+let state = { mods: [], settings: null, apps: [] }
+
+function select(className, label, options, value, onchange) {
+    const node = el("select", { className, ariaLabel: label, onchange: () => onchange(node.value) },
+        ...options.map(([value, text]) => el("option", { value, textContent: text })))
+    node.value = value
+    return node
+}
+
+const saveMods = async (mods) => settle(await call("setMods", { mods: mods.map(joinMod) }))
+const unusedMods = (mods) => MODS.filter(([name]) => !mods.some((mod) => mod.name === name))
+
+function renderMods() {
+    const mods = state.mods.map(parseMod)
+    const unused = unusedMods(mods)
+    const change = (index, part) => saveMods(mods.map((mod, i) => i === index ? { ...mod, ...part } : mod))
+    $("mods").replaceChildren(...mods.map((mod, index) => {
+        const names = MODS.filter(([name]) => name === mod.name || unused.some(([other]) => other === name))
+        return el("div", { className: "row" },
+            el("div", { className: "pair" },
+                select("side", "Side", SIDES, mod.side, (side) => change(index, { side })),
+                select("name", "Modifier", names, mod.name, (name) => change(index, { name }))),
+            el("button", {
+                className: "plain delete", textContent: "Delete", disabled: mods.length === 1,
+                title: mods.length === 1 ? "At least one modifier is needed" : "",
+                onclick: () => saveMods(mods.filter((other) => other !== mod)),
+            }))
+    }))
+    $("newMod").disabled = !unused.length
+}
+
+const warningLine = (warnings) => warnings.length ? el("div", { className: "warn", textContent: `⚠ ${warnings.join("; ")}` }) : null
+
+// The key of an entry. Click it to press another one.
+function keyButton(name, key) {
+    const cap = el("button", { className: "cap", textContent: keyLabel(key), title: "Click to change the key", ariaLabel: `${name}: key ${keyLabel(key)}, click to change` })
+    let recording = false
+    // Keeps a second click from also ending the recording through blur.
+    cap.onmousedown = (event) => event.preventDefault()
+    cap.onblur = () => { if (recording) call("cancelCapture") }
+    cap.onclick = async () => {
+        if (recording) { call("cancelCapture"); return }
+        recording = true
+        cap.textContent = "Press a key…"
+        cap.classList.add("on")
+        cap.focus()
+        const answer = await call("captureKey", { replacing: key })
+        recording = false
+        // Only this button is put back: another one may be recording by now.
+        cap.textContent = keyLabel(key)
+        cap.classList.remove("on")
+        if (answer.error) settle(answer)
+        else if (!answer.cancelled && answer.key !== key) settle(await call("setKey", { from: key, to: answer.key }))
+    }
+    return cap
+}
+
+// The entry that opens this window. Its key can be changed, but it cannot be deleted.
+function settingsRow({ key, warnings }) {
+    const image = document.createElement("template")
+    image.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>'
+    return el("div", { className: "row" }, image.content,
+        el("div", { className: "grow" },
+            el("div", { className: "name", textContent: "Open Settings" }),
+            el("div", { className: "id", textContent: "Built in, cannot be deleted" }),
+            warningLine(warnings)),
+        keyButton("Open Settings", key), el("span", { className: "noDelete" }))
+}
+
+function appRow(app) {
+    const remove = el("button", { className: "plain delete", textContent: "Delete", ariaLabel: `Delete ${app.name}`, onclick: () => removeApp(app) })
+    return el("div", { className: "row" }, iconOf(app.path),
+        el("div", { className: "grow" },
+            el("div", { className: "name", textContent: app.name }),
+            el("div", { className: "id", textContent: app.bundleID }),
+            warningLine([...(app.path ? [] : ["App not found, it may have been removed"]), ...app.warnings])),
+        keyButton(app.name, app.key), remove)
+}
+
+function render(next) {
+    state = next
+    if (!state.settings) return
+    renderMods()
+    $("modsWarning").hidden = !(state.mods.length === 1 && state.mods[0] === "cmd")
+    const apps = [...state.apps].sort((a, b) => a.key.localeCompare(b.key))
+    $("apps").replaceChildren(settingsRow(state.settings), ...apps.map(appRow))
+}
+
+let toastTimer
+function toast(text, undo) {
+    clearTimeout(toastTimer)
+    const [label, button] = $("toast").children
+    label.textContent = text
+    button.hidden = !undo
+    button.onclick = () => { $("toast").hidden = true; undo() }
+    $("toast").hidden = false
+    toastTimer = setTimeout(() => { $("toast").hidden = true }, 6000)
+}
+
+// Shows the result of a change: the new state, or why there is none.
+function settle(answer) {
+    $("toast").hidden = true
+    if (answer.error) { toast(answer.error); render(state) } else render(answer)
+    return !answer.error
+}
+
+async function removeApp({ key, bundleID, name }) {
+    if (settle(await call("remove", { key, bundleID }))) {
+        toast(`Deleted ${name}`, async () => settle(await call("add", { key, bundleID })))
+    }
+}
+
+// Scroll bars show while scrolling.
+const scrollTimers = new Map()
+document.addEventListener("scroll", ({ target }) => {
+    if (!target.classList) return
+    target.classList.add("scrolling")
+    clearTimeout(scrollTimers.get(target))
+    scrollTimers.set(target, setTimeout(() => target.classList.remove("scrolling"), 900))
+}, true)
+
+// The dialog for a new entry
+let installed = []
+let matches = []
+let chosen = null    // the app picked in the list
+let picked = null    // the key, once it is free
+let recording = false
+let session = 0      // tells a late answer that its dialog has gone
+
+function status(text, kind = "") {
+    $("status").textContent = text
+    $("status").className = `hint ${kind}`
+}
+
+function updateForm() {
+    $("record").textContent = recording ? "Press a key (Esc to cancel)" : picked ? keyLabel(picked) : "Click to record a key"
+    $("record").classList.toggle("on", recording)
+    $("add").disabled = recording || !picked || !chosen
+}
+
+async function record() {
+    if (recording) { call("cancelCapture"); return }
+    const mine = session
+    recording = true
+    status("Press just the key, without the modifiers")
+    updateForm()
+    // WebKit does not focus a button that is clicked, and leaving it ends the recording.
+    $("record").focus()
+    const answer = await call("captureKey")
+    if (mine !== session) return
+    recording = false
+    if (answer.cancelled) {
+        status("")
+    } else if (answer.error) {
+        picked = null
+        status(answer.key ? `${keyLabel(answer.key)}: ${answer.error}` : answer.error, "bad")
+    } else {
+        picked = answer.key
+        if (answer.warnings.length) status(`⚠ ${answer.warnings.join("; ")}. You can still add it, but one of the two may not work.`, "warn")
+        else status("No conflicts")
+        $("search").focus()
+    }
+    updateForm()
+}
+
+function choose(app, scroll) {
+    chosen = app
+    for (const node of $("options").querySelectorAll(".option")) {
+        const on = node.app === app
+        node.setAttribute("aria-selected", on)
+        if (on) {
+            $("search").setAttribute("aria-activedescendant", node.id)
+            if (scroll) node.scrollIntoView({ block: "nearest" })
+        }
+    }
+    if (!app) $("search").removeAttribute("aria-activedescendant")
+    updateForm()
+}
+
+function filter() {
+    const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean)
+    // Nearly every bundle ID has "com" in it, so short words are looked for in the names only.
+    const text = (app, word) => `${app.name} ${app.file} ${word.length > 3 ? app.bundleID : ""}`.toLowerCase()
+    matches = installed.filter((app) => words.every((word) => text(app, word).includes(word)))
+    // Names that start with what was typed come first.
+    const first = (app) => words.length && [app.name, app.file].some((name) => name.toLowerCase().startsWith(words[0])) ? 0 : 1
+    matches.sort((a, b) => first(a) - first(b))
+    $("options").replaceChildren(...matches.map((app, index) => {
+        const bound = state.apps.filter((other) => other.bundleID.toLowerCase() === app.bundleID.toLowerCase())
+        const node = el("div", { className: "option", id: `option-${index}`, role: "option", app, onclick: () => choose(app) },
+            iconOf(app.path),
+            el("div", { className: "grow" },
+                el("div", { className: "name", textContent: app.name }),
+                el("div", { className: "id", textContent: app.bundleID })),
+            bound.length ? el("span", { className: "id", textContent: `Key: ${bound.map(({ key }) => keyLabel(key)).join(", ")}` }) : null)
+        return node
+    }))
+    if (!matches.length) $("options").append(el("div", { className: "empty", textContent: installed.length ? "No matching apps" : "Loading apps…" }))
+    $("options").scrollTop = 0
+    choose(matches.includes(chosen) ? chosen : words.length ? matches[0] ?? null : null, true)
+}
+
+async function openDialog() {
+    const mine = ++session
+    picked = chosen = null
+    recording = false
+    $("search").value = $("addError").textContent = ""
+    status("")
+    filter()
+    $("toast").hidden = true
+    $("dialog").showModal()
+    $("search").focus()
+    // The last list is shown at once, and read again behind it.
+    const answer = await call("listApps")
+    if (mine !== session) return
+    if (answer.error) { $("addError").textContent = answer.error; return }
+    const before = chosen?.bundleID
+    installed = answer.apps
+    chosen = installed.find((app) => app.bundleID === before) ?? null
+    filter()
+}
+
+$("newMod").onclick = () => {
+    const mods = state.mods.map(parseMod)
+    saveMods([...mods, { side: "", name: unusedMods(mods)[0][0] }])
+}
+$("new").onclick = openDialog
+$("record").onclick = record
+$("record").onmousedown = (event) => event.preventDefault()
+$("record").onblur = () => { if (recording) call("cancelCapture") }
+$("cancel").onclick = () => $("dialog").close()
+$("search").oninput = filter
+$("dialog").onclose = () => {
+    session++
+    if (recording) call("cancelCapture")
+    recording = false
+}
+$("search").onkeydown = (event) => {
+    if (event.isComposing || event.keyCode === 229) return
+    if (event.key === "Enter") submit()
+    if (!["ArrowDown", "ArrowUp"].includes(event.key) || !matches.length) return
+    event.preventDefault()
+    const at = matches.indexOf(chosen)
+    const to = event.key === "ArrowDown" ? at + 1 : at < 0 ? matches.length - 1 : at - 1
+    choose(matches[Math.max(0, Math.min(matches.length - 1, to))], true)
+}
+async function submit() {
+    if ($("add").disabled) return
+    $("add").disabled = true
+    const { name, bundleID } = chosen
+    const answer = await call("add", { key: picked, bundleID })
+    if (answer.error) { $("addError").textContent = answer.error; updateForm(); return }
+    render(answer)
+    $("dialog").close()
+    toast(`Added ${name}`)
+}
+
+$("add").onclick = submit
+call("state").then(settle)
+</script>
+</body>
+</html>
