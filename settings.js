@@ -283,7 +283,7 @@ function show(launcher) {
         const html = hs.fs.read(`${__dirname}/settings.html`)
         const screen = hs.screen.main()?.frame
         if (!html || !screen || typeof hs.ui.webview !== "function") {
-            console.error("AppLauncher: cannot open the settings window (needs macOS 26 and settings.html)")
+            console.error("AppLauncher: cannot open the settings window (settings.html, the screen or hs.ui.webview is not available)")
             hs.ui.alert("Could not open the settings window").duration(2).show()
             return
         }

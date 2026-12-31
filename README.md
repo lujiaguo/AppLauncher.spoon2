@@ -10,7 +10,7 @@ The modifier is the right ⌘ key at first. Modifiers and shortcuts are edited i
 
 ## Requirements
 
-- macOS 26 or later (the settings window uses `hs.ui.webview`)
+- macOS 27 or later (required by Hammerspoon 2)
 - Hammerspoon 2 2.0.1 or later, with the Accessibility permission
 
 ## Installation
