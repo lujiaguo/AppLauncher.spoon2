@@ -1,0 +1,85 @@
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#f5f5f7, #1e1e20);
+    --card: light-dark(#fff, #2a2a2d);
+    --line: light-dark(#e2e2e6, #3b3b40);
+    --text: light-dark(#1d1d1f, #f2f2f4);
+    --dim: light-dark(#6a6a70, #a0a0a8);
+    --hover: light-dark(#f0f0f3, #343438);
+    --accent: light-dark(#0066d6, #4a9eff);
+    --on-accent: light-dark(#fff, #0b1a2b);
+    --warn: light-dark(#8f5200, #f2b04c);
+    --bad: light-dark(#c4231a, #ff7a70);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 380px; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, sans-serif; cursor: default; user-select: none; }
+main { height: 100vh; overflow-y: auto; padding: 20px 12px 20px 20px; }
+/* Scroll bars show only while something scrolls, whatever the system setting is. */
+main, #options { scrollbar-gutter: stable; --thumb: transparent; }
+.scrolling { --thumb: light-dark(rgb(0 0 0 / .3), rgb(255 255 255 / .35)) !important; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 4px; }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin: 0 2px 8px; }
+section { margin-bottom: 24px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; }
+.row + .row { border-top: 1px solid var(--line); }
+.grow { flex: 1; min-width: 0; }
+.name, .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.id, .hint { color: var(--dim); font-size: 11px; }
+.hint { margin: 8px 2px 0; }
+.warn { color: var(--warn); font-size: 11px; }
+.delete, .noDelete { width: 68px; flex: none; }
+.bad { color: var(--bad); }
+.icon { width: 32px; height: 32px; flex: none; }
+svg.icon { padding: 5px; color: var(--dim); }
+
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; min-width: 56px; min-height: 28px; padding: 4px 12px; white-space: nowrap; }
+button:hover:enabled { background: var(--hover); }
+button:disabled { opacity: .45; }
+button.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
+button.primary:hover:enabled { background: var(--accent); filter: brightness(1.08); }
+button.plain { border-color: transparent; background: none; color: var(--dim); }
+button.plain:hover:enabled { background: var(--hover); color: var(--text); }
+button.delete:hover:enabled { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.pair { display: flex; flex: 1; gap: 8px; }
+select { appearance: none; font: inherit; color: inherit; field-sizing: content; min-width: 60px; height: 28px; padding: 0 24px 0 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 9px center / 8px; }
+select:hover { background-color: var(--hover); }
+select.name { min-width: 100px; }
+
+.glyph { display: block; width: 28px; height: 20px; flex: none; background: center / contain no-repeat; }
+.glyph.tinted { background: currentColor; mask: center / contain no-repeat; }
+#symbols { display: flex; flex-wrap: wrap; gap: 6px; }
+#symbols button { min-width: 0; padding: 4px 7px; background: var(--bg); }
+#symbolForm { display: flex; flex: 1; gap: 8px; }
+#symbolName { flex: 1; min-width: 0; height: 28px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 9px; user-select: text; }
+input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+.cap { min-width: 40px; font-size: 12px; font-weight: 500; background: var(--bg); }
+.empty { padding: 28px; text-align: center; color: var(--dim); }
+
+dialog { width: calc(100vw - 48px); max-width: 480px; height: calc(100vh - 48px); max-height: 520px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); overflow: hidden; }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+#panel { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; overflow-y: auto; }
+.field { display: flex; align-items: center; gap: 10px; }
+.field > :first-child { width: 40px; flex: none; color: var(--dim); }
+#record { min-width: 180px; height: 30px; }
+.on { border-color: var(--accent) !important; color: var(--accent); }
+#status { min-height: 18px; margin: 6px 0 0 50px; }
+#search { flex: 1; min-width: 160px; height: 30px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 9px; user-select: text; }
+#options { flex: 1 0 160px; height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 0 4px 6px; }
+.option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px; border-radius: 6px; }
+.option:hover { background: var(--hover); }
+.option[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
+.option[aria-selected=true] .id { color: inherit; opacity: .85; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+#addError { flex: 1; min-width: 0; }
+
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 40px); padding: 8px 14px; border-radius: 9px; background: var(--text); color: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+#toast button { min-width: 0; min-height: 0; background: none; border: 0; padding: 0; font-weight: 600; text-decoration: underline; white-space: nowrap; }

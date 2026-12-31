@@ -1,9 +1,17 @@
-// The settings window: a web view showing settings.html.
+// The settings window: a web view showing settings.html, with settings.css and settings.page.js.
 //
 // The page sends { action, ... } messages and gets plain objects back. Every change is checked
 // here again before it is applied, whatever the page has shown.
 
+const { genericMods, checkMods } = require("./config.js")
 const menuIcon = require("./menuicon.js")
+
+// The parts of the page. A web view that is given HTML loads no other files, so they are put
+// into settings.html in place of the tags that name them.
+const PAGE_PARTS = [
+    { file: "settings.css", tag: '<link rel="stylesheet" href="settings.css">', element: "style" },
+    { file: "settings.page.js", tag: '<script src="settings.page.js"></script>', element: "script" },
+]
 
 const TITLE = "AppLauncher"
 const SIZE = { w: 560, h: 640 }
@@ -16,9 +24,6 @@ const PREVIEW_HEIGHT = 40  // shown at 20 points
 const SYMBOLS = ["command.square", "command", "square.grid.2x2", "keyboard", "bolt", "star", "paperplane", "macwindow"]
 const IMAGE_TYPES = ["png", "jpg", "jpeg", "gif", "tif", "tiff", "heic", "webp", "svg", "pdf", "icns"]
 
-const SIDED = ["Cmd", "Alt", "Ctrl", "Shift"]
-const MODIFIERS = new Set(SIDED.flatMap((name) => [name.toLowerCase(), `left${name}`, `right${name}`]))
-
 // Spotlight does not list Finder under the application folders.
 const FINDER = "/System/Library/CoreServices/Finder.app"
 const APP_FOLDERS = ["/Applications", "/System/Applications", "/System/Library/CoreServices/Applications"]
@@ -28,11 +33,14 @@ let shown = null         // the open window
 let capture = null       // the key recording in progress
 let picker = null        // the open file dialog
 let symbols = null       // the suggested menu bar icons: [{ icon, image }]
-const icons = new Map()  // path → data URL
+const icons = new Map()  // path → data URL, while the window is open
 
 const same = (a, b) => a.toLowerCase() === b.toLowerCase()
 const keyCode = (key) => hs.keycodes.map[key]
 const baseName = (path) => path.slice(path.lastIndexOf("/") + 1)
+const withoutApp = (name) => name.replace(/\.app$/, "")
+// The name Finder shows for an app.
+const appName = (path) => withoutApp(hs.fs.displayName(path) ?? baseName(path))
 
 // The US-ANSI character on each key code from 0 to 50; a space where there is none.
 const US_KEYS = "asdfhgzxcv bqweryt123465=97-80]ou[ip lj'k;\\,/nm.  `"
@@ -45,26 +53,15 @@ function keyName(code) {
     return US_KEYS[code]?.trim() || name
 }
 
-// ["rightCmd", "alt"] → ["cmd", "alt"]
-const generic = (mods) => [...new Set(mods.map((mod) => mod.replace(/^(left|right)/, "").toLowerCase()))]
-
-function checkMods(mods) {
-    if (!Array.isArray(mods) || !mods.every((mod) => MODIFIERS.has(mod))) return "Unknown modifier"
-    const names = generic(mods)
-    if (names.length !== mods.length) return "Each modifier can be used only once"
-    if (!names.some((name) => name !== "shift")) return "Shift needs command, option or control with it"
-    return null
-}
-
 // Whether macOS or another part of this config uses the key with these modifiers. These are
 // warnings: with a left or right modifier, the other side usually keeps the old shortcut.
 function outsideConflicts(mods, key) {
-    const names = generic(mods)
+    const names = genericMods(mods)
     const found = []
     // hs.hotkey knows no left or right.
     if (hs.hotkey.systemAssigned(names, key)?.enabled) found.push("Conflicts with a macOS shortcut")
     const taken = hs.hotkey.getHotkeys().some((hotkey) => {
-        const others = generic(hotkey.mods.map((mod) =>
+        const others = genericMods(hotkey.mods.map((mod) =>
             ({ command: "cmd", "⌘": "cmd", option: "alt", "⌥": "alt", control: "ctrl", "⌃": "ctrl", "⇧": "shift" })[mod.toLowerCase()] ?? mod))
         return hotkey.keyCode === keyCode(key)
             && others.length === names.length && others.every((name) => names.includes(name))
@@ -88,8 +85,7 @@ function checkKey(key, replacing = null) {
 
 function describe(bundleID) {
     const path = hs.application.pathForBundleID(bundleID)
-    const name = path && (hs.fs.displayName(path) ?? baseName(path)).replace(/\.app$/, "")
-    return { bundleID, path, name: name || bundleID }
+    return { bundleID, path, name: (path && appName(path)) || bundleID }
 }
 
 const preview = (icon) => menuIcon.load(icon, PREVIEW_HEIGHT)?.toDataURL() ?? null
@@ -100,12 +96,18 @@ function menuBarState({ visible, icon, template }) {
     return { visible, icon, template, isFile, name: isFile ? baseName(icon) : icon, image: preview(icon), symbols }
 }
 
+// What is wrong with a shortcut that is saved.
+function problems(mods, key) {
+    const inactive = controller.isBound(key) ? [] : ["Not active, the key could not be bound"]
+    return [...inactive, ...outsideConflicts(mods, key)]
+}
+
 function state() {
     const { mods, settingsKey, apps, menuBar } = controller.get()
     return {
         mods,
-        settings: { key: settingsKey, warnings: outsideConflicts(mods, settingsKey) },
-        apps: apps.map(({ key, bundleID }) => ({ key, ...describe(bundleID), warnings: outsideConflicts(mods, key) })),
+        settings: { key: settingsKey, warnings: problems(mods, settingsKey) },
+        apps: apps.map(({ key, bundleID }) => ({ key, ...describe(bundleID), warnings: problems(mods, key) })),
         menuBar: menuBarState(menuBar),
     }
 }
@@ -166,10 +168,8 @@ async function listApps() {
     for (const { path, bundleID } of found) {
         const id = bundleID.toLowerCase()
         if (apps.has(id)) continue
-        const file = baseName(path).replace(/\.app$/, "")
-        const name = (hs.fs.displayName(path) ?? file).replace(/\.app$/, "")
         // `file` lets a localized app also be found by its English name.
-        apps.set(id, { path, bundleID, name, file })
+        apps.set(id, { path, bundleID, name: appName(path), file: withoutApp(baseName(path)) })
     }
     return { apps: [...apps.values()].sort((a, b) => a.name.localeCompare(b.name)) }
 }
@@ -277,14 +277,26 @@ function focus() {
     else app?.activate()
 }
 
+// Returns the HTML of the page, or null if a file cannot be read.
+function readPage() {
+    let html = hs.fs.read(`${__dirname}/settings.html`)
+    for (const { file, tag, element } of PAGE_PARTS) {
+        const content = hs.fs.read(`${__dirname}/${file}`)
+        if (!html || !content) return null
+        // A function, because "$" has a meaning in a replacement string.
+        html = html.replace(tag, () => `<${element}>\n${content}</${element}>`)
+    }
+    return html
+}
+
 function show(launcher) {
     controller = launcher
     if (!shown) {
-        const html = hs.fs.read(`${__dirname}/settings.html`)
+        const html = readPage()
         const screen = hs.screen.main()?.frame
         if (!html || !screen || typeof hs.ui.webview !== "function") {
-            console.error("AppLauncher: cannot open the settings window (settings.html, the screen or hs.ui.webview is not available)")
-            hs.ui.alert("Could not open the settings window").duration(2).show()
+            console.error("AppLauncher: cannot open the settings window (the files of the page, the screen or hs.ui.webview is not available)")
+            controller.showAlert("Could not open the settings window")
             return
         }
         const view = hs.ui.webview()
@@ -308,6 +320,7 @@ function show(launcher) {
             if (shown !== window) return
             shown = null
             endCapture({ cancelled: true })
+            icons.clear()
             window.destroy()
         })
     }
@@ -315,7 +328,7 @@ function show(launcher) {
     hs.timer.doAfter(0.1, focus)
 }
 
-// Ends a recording first, and that binds the keys again, so close before unbinding them.
+// Also ends a recording.
 function close() {
     shown?.hide()
 }
